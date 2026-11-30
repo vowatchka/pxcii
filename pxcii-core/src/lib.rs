@@ -10,6 +10,7 @@ mod error;
 mod format;
 mod image;
 mod pixels;
+mod raster;
 mod render;
 mod resize;
 
@@ -19,6 +20,7 @@ pub use encode::{encode, EncodeOptions, Encoded, Warning};
 pub use error::PxciiError;
 pub use format::Format;
 pub use image::RgbaImage;
+pub use raster::{rasterize, FontSpec, RasterSpec, Rasterized};
 pub use render::{
     render_bytes, to_ansi, to_text, Cell, ColorMode, Dither, Grid, Ramp, RenderOptions, Rgb,
     DEFAULT_CELL_ASPECT, DEFAULT_COLS,

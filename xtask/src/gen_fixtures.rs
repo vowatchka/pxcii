@@ -4,7 +4,9 @@
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
-use pxcii_core::{ColorMode, Dither, EncodeOptions, Format, Ramp, RenderOptions};
+use pxcii_core::{
+    rasterize, ColorMode, Dither, EncodeOptions, Format, Ramp, RasterSpec, RenderOptions, Rgb,
+};
 
 use crate::workspace_paths;
 
@@ -13,6 +15,19 @@ const SIZE: u32 = 16;
 
 /// Width of every golden grid, in characters.
 const GRID_COLS: u32 = 8;
+
+/// Grid of the golden picture: the blocks ramp of the gradient, ten characters wide.
+const RASTER_OPTIONS: RenderOptions = RenderOptions {
+    cols: 10,
+    color: ColorMode::Mono,
+    ramp: Ramp::Blocks,
+    dither: Dither::None,
+    // A 16x16 fixture at ten columns gives the four rows the plan asks for.
+    cell_aspect: 0.4,
+};
+
+/// Size of one character cell in the golden picture, in pixels.
+const RASTER_CELL: (u32, u32) = (8, 16);
 
 /// Formats whose encoder output is byte-for-byte reproducible and therefore has a golden file.
 pub(crate) const GOLDEN_FORMATS: [Format; 6] = [
@@ -60,9 +75,11 @@ fn write_all(directory: &Path) -> Result<(), String> {
         std::fs::write(&path, bytes)
             .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
     }
-    write_grids(&golden_bytes(&source, Format::Png)?, &golden)?;
+    let png = golden_bytes(&source, Format::Png)?;
+    write_grids(&png, &golden)?;
+    write_raster(&png, &golden)?;
     println!(
-        "wrote {} fixtures of {SIZE}x{SIZE}, {} golden files and {} golden grids to {}",
+        "wrote {} fixtures of {SIZE}x{SIZE}, {} golden files, {} golden grids and one golden picture to {}",
         Format::ALL.len(),
         GOLDEN_FORMATS.len(),
         GRID_CONFIGURATIONS.len(),
@@ -140,6 +157,26 @@ fn write_grids(png: &[u8], golden: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Writes `golden/raster-blocks.png`: the blocks ramp of `png` drawn with one character cell.
+fn write_raster(png: &[u8], golden: &Path) -> Result<(), String> {
+    let grid = pxcii_core::render_bytes(png, &RASTER_OPTIONS)
+        .map_err(|error| format!("cannot render the golden picture: {error}"))?;
+    let spec = RasterSpec {
+        cell: RASTER_CELL,
+        font: None,
+        bg: Rgb { r: 0, g: 0, b: 0 },
+    };
+    let picture = rasterize(&grid, &spec)
+        .expect("the golden picture is small enough to rasterize")
+        .image;
+    let bytes = pxcii_core::encode(&picture, Format::Png, &EncodeOptions::default())
+        .expect("a grid always rasterizes to a picture with pixels")
+        .bytes;
+    let path = golden.join("raster-blocks.png");
+    std::fs::write(&path, bytes)
+        .map_err(|error| format!("cannot write {}: {error}", path.display()))
+}
+
 /// Encodes the gradient with the core encoder, which is what the golden files pin down.
 pub(crate) fn golden_bytes(source: &image::RgbaImage, format: Format) -> Result<Vec<u8>, String> {
     let (width, height) = source.dimensions();
@@ -203,8 +240,8 @@ pub(crate) fn gradient() -> image::RgbaImage {
 #[cfg(test)]
 mod tests {
     use super::{
-        encode, golden_bytes, gradient, output_directory, run, write_all, GOLDEN_FORMATS,
-        GRID_CONFIGURATIONS, SIZE,
+        encode, golden_bytes, gradient, output_directory, run, write_all, write_raster,
+        GOLDEN_FORMATS, GRID_CONFIGURATIONS, RASTER_CELL, RASTER_OPTIONS, SIZE,
     };
     use pxcii_core::Format;
 
@@ -304,6 +341,61 @@ mod tests {
                 "golden/grids/{name}.txt"
             );
         }
+        assert!(
+            directory.join("golden").join("raster-blocks.png").is_file(),
+            "golden/raster-blocks.png"
+        );
+    }
+
+    #[test]
+    fn committed_golden_picture_matches_the_rasterizer() {
+        let source = gradient();
+        let png = golden_bytes(&source, Format::Png).expect("the gradient encodes to PNG");
+        let grid = pxcii_core::render_bytes(&png, &RASTER_OPTIONS).expect("the gradient renders");
+        let spec = pxcii_core::RasterSpec {
+            cell: RASTER_CELL,
+            font: None,
+            bg: pxcii_core::Rgb { r: 0, g: 0, b: 0 },
+        };
+        let picture = pxcii_core::rasterize(&grid, &spec)
+            .expect("the golden picture is small enough to rasterize")
+            .image;
+        let bytes =
+            pxcii_core::encode(&picture, Format::Png, &pxcii_core::EncodeOptions::default())
+                .expect("the picture encodes");
+        let committed = std::fs::read(
+            crate::workspace_paths::fixtures_dir()
+                .join("golden")
+                .join("raster-blocks.png"),
+        )
+        .expect("committed golden picture");
+        assert_eq!(committed, bytes.bytes, "golden/raster-blocks.png is stale");
+    }
+
+    #[test]
+    fn unrenderable_picture_input_is_reported() {
+        let directory = crate::workspace_paths::workspace_root()
+            .join("target")
+            .join("gen-fixtures-raster-input");
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).expect("directory");
+        let error = write_raster(b"not an image", &directory).expect_err("garbage renders");
+        assert!(
+            error.contains("cannot render the golden picture"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn picture_write_failure_is_reported() {
+        let directory = crate::workspace_paths::workspace_root()
+            .join("target")
+            .join("gen-fixtures-raster-write");
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(directory.join("raster-blocks.png")).expect("blocker");
+        let png = golden_bytes(&gradient(), Format::Png).expect("the gradient encodes to PNG");
+        let error = write_raster(&png, &directory).expect_err("a directory cannot be overwritten");
+        assert!(error.contains("cannot write"), "{error}");
     }
 
     #[test]

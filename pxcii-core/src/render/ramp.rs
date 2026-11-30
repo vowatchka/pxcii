@@ -7,7 +7,7 @@ pub const ASCII: &str = "@%#*+=-:. ";
 pub const BLOCKS: &str = "░▒▓█";
 
 /// Dot positions of a braille cell, indexed as the samples are supplied.
-const BRAILLE_BITS: [u32; 8] = [0, 3, 1, 4, 2, 5, 6, 7];
+pub(crate) const BRAILLE_BITS: [u32; 8] = [0, 3, 1, 4, 2, 5, 6, 7];
 
 /// Code point of the blank braille cell.
 const BRAILLE_BASE: u32 = 0x2800;

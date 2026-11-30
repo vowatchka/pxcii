@@ -1,10 +1,10 @@
-//! Hints about the target format, printed to stderr with the `hint:` prefix.
+//! Hints about the picture and the chosen format, printed to stderr with the `hint:` prefix.
 
-use pxcii_core::Format;
+use pxcii_core::Warning;
 
-/// Prints the limitations of the requested image format.
-pub(crate) fn image_format_hints(format: Format) {
-    if format == Format::Jpeg {
-        eprintln!("hint: JPEG output is lossy and blurs glyphs; use PNG to keep them sharp");
+/// Prints the limitations the pipeline reported, one `hint:` line each.
+pub(crate) fn hints(warnings: &[Warning]) {
+    for warning in warnings {
+        eprintln!("hint: {warning}");
     }
 }

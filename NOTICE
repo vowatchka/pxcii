@@ -1,0 +1,11 @@
+pxcii — конвертер изображений в псевдографику
+
+JetBrains Mono
+==============
+
+Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+
+Шрифт `assets/fonts/JetBrainsMono-Regular.ttf` распространяется по SIL Open Font License 1.1,
+полный текст — `assets/fonts/OFL.txt`. Файл вшивается в `pxcii-core` при сборке, поэтому шрифт
+попадает внутрь бинаря `pxcii`, desktop-режима и Python-расширения; отдельным файлом рядом
+с программой он не поставляется.

@@ -5,6 +5,22 @@
 
 ## [Не выпущено]
 
+Пятый этап: растеризация сетки и вывод изображением.
+
+### Добавлено
+
+- `pxcii_core::rasterize(&Grid, &RasterSpec) -> Result<Rasterized, PxciiError>`: сетка символов
+  превращается в `RgbaImage` размером `cols * cell.0` × `rows * cell.1`; картинка больше
+  `MAX_PIXELS` даёт `PxciiError::DimensionLimit` вместо паники или переполнения.
+- `RasterSpec { cell, font, bg }` и `FontSpec { data, px }`; встроенный `JetBrains Mono`
+  (SIL OFL 1.1, `assets/fonts/`, `NOTICE`) вшит в библиотеку и рисуется без сглаживания.
+- Геометрические ячейки без шрифта: `░▒▓█` заливают четверти знакоместа, braille — свои
+  2×4 точки; картинка блоков закреплена golden-файлом `fixtures/golden/raster-blocks.png`.
+- `Warning::RasterNeedsFont`: символ вне покрытия шрифта рисуется как `?`.
+- CLI: `-o art.png` и `--format png` пишут картинку во всех 9 форматах, `--cell WxH` задаёт
+  размер знакоместа (по умолчанию 8×16).
+- Зависимость `ab_glyph` (pure Rust, без C).
+
 Четвёртый этап: консольная утилита.
 
 ### Добавлено
