@@ -377,3 +377,16 @@ fn defaults_match_the_plan() {
     assert!(defaults.lossless);
     assert!(format!("{:?}", Warning::AlphaDropped).contains("AlphaDropped"));
 }
+
+#[test]
+fn every_warning_explains_itself() {
+    for (warning, text) in [
+        (Warning::IcoDownscaled, "ICO holds 256 pixels"),
+        (Warning::GifQuantized, "GIF holds 256 colours"),
+        (Warning::JpegArtifacts, "JPEG output is lossy"),
+        (Warning::AlphaDropped, "no alpha channel"),
+        (Warning::RasterNeedsFont, "drawn as `?`"),
+    ] {
+        assert!(warning.to_string().contains(text), "{warning:?}");
+    }
+}

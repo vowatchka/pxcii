@@ -6,6 +6,7 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeSet;
+use std::fmt;
 use std::io::Cursor;
 
 use image::{ExtendedColorType, ImageEncoder};
@@ -55,6 +56,27 @@ pub enum Warning {
     JpegArtifacts,
     /// The format has no alpha channel here; the image was composited on black.
     AlphaDropped,
+    /// A glyph is outside the font and was drawn as `?`.
+    RasterNeedsFont,
+}
+
+impl fmt::Display for Warning {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let text = match self {
+            Self::IcoDownscaled => {
+                "ICO holds 256 pixels per side at most; the picture was scaled down"
+            }
+            Self::GifQuantized => "GIF holds 256 colours; the picture was quantised",
+            Self::JpegArtifacts => {
+                "JPEG output is lossy and blurs glyphs; use PNG to keep them sharp"
+            }
+            Self::AlphaDropped => {
+                "the format has no alpha channel; the picture was composited on black"
+            }
+            Self::RasterNeedsFont => "a glyph is not in the font and was drawn as `?`",
+        };
+        formatter.write_str(text)
+    }
 }
 
 /// Encoded file plus the warnings collected on the way.

@@ -147,26 +147,82 @@ fn a_corrupt_image_exits_with_one() {
 }
 
 #[test]
-fn an_image_extension_asks_for_the_next_stage() {
+fn an_image_extension_writes_a_picture() {
     let output = scratch("image").join("art.png");
     pxcii()
         .arg(fixture("gradient.png"))
-        .arg("-o")
+        .args(["--cols", "40", "-o"])
         .arg(&output)
         .assert()
-        .code(3)
-        .stderr(predicate::str::contains("stage 5"));
-    assert!(!output.exists(), "no image is written");
+        .success();
+    let bytes = fs::read(&output).expect("the picture is written");
+    let image = pxcii_core::decode(&bytes).expect("the picture decodes");
+    assert_eq!((image.width(), image.height()), (40 * 8, 20 * 16));
+}
+
+#[test]
+fn an_empty_grid_cannot_be_written_as_an_image() {
+    let output = scratch("empty").join("art.png");
+    pxcii()
+        .arg(fixture("gradient.png"))
+        .args(["--cols", "0", "-o"])
+        .arg(&output)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("outside the supported range"));
+    assert!(!output.exists(), "no empty picture is written");
+}
+
+#[test]
+fn a_cell_above_the_pixel_limit_is_an_input_error() {
+    for cell in ["3000000000x1", "4294967295x1", "100000x100000"] {
+        let output = scratch("huge-cell").join("art.png");
+        pxcii()
+            .arg(fixture("gradient.png"))
+            .args(["--cols", "2", "--cell", cell, "-o"])
+            .arg(&output)
+            .assert()
+            .code(1)
+            .stderr(predicate::str::contains("outside the supported range"));
+        assert!(!output.exists(), "no picture is written for {cell}");
+    }
+}
+
+#[test]
+fn the_cell_size_sets_the_pixel_size() {
+    let output = scratch("cell").join("art.png");
+    pxcii()
+        .arg(fixture("gradient.png"))
+        .args(["--cols", "4", "--cell", "3x5", "-o"])
+        .arg(&output)
+        .assert()
+        .success();
+    let bytes = fs::read(&output).expect("the picture is written");
+    let image = pxcii_core::decode(&bytes).expect("the picture decodes");
+    assert_eq!((image.width(), image.height()), (4 * 3, 2 * 5));
+}
+
+#[test]
+fn an_explicit_format_writes_the_picture_to_stdout() {
+    let output = pxcii()
+        .arg(fixture("gradient.png"))
+        .args(["--cols", "4", "--format", "png"])
+        .output()
+        .expect("run");
+    assert!(output.status.success());
+    assert_eq!(&output.stdout[..8], b"\x89PNG\r\n\x1a\n");
 }
 
 #[test]
 fn an_explicit_jpeg_format_prints_the_hint() {
-    pxcii()
+    let output = pxcii()
         .arg(fixture("gradient.png"))
-        .args(["--format", "jpeg"])
-        .assert()
-        .code(3)
-        .stderr(predicate::str::contains("hint: JPEG output is lossy"));
+        .args(["--cols", "4", "--format", "jpeg"])
+        .output()
+        .expect("run");
+    assert!(output.status.success());
+    assert_eq!(&output.stdout[..2], b"\xff\xd8");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("hint: JPEG output is lossy"));
 }
 
 #[test]
@@ -175,7 +231,7 @@ fn an_explicit_png_format_has_no_hint() {
         .arg(fixture("gradient.png"))
         .args(["--format", "png"])
         .assert()
-        .code(3)
+        .success()
         .stderr(predicate::str::contains("hint:").not());
 }
 
@@ -188,6 +244,11 @@ fn unknown_values_are_usage_errors() {
         ["--format", "heic"],
         ["--aspect", "wide"],
         ["--cols", "many"],
+        ["--cell", "8"],
+        ["--cell", "ax8"],
+        ["--cell", "8xb"],
+        ["--cell", "0x8"],
+        ["--cell", "8x0"],
     ] {
         pxcii()
             .arg(fixture("gradient.png"))
@@ -209,6 +270,8 @@ fn every_render_option_is_accepted() {
         ["--dither", "ordered"],
         ["--aspect", "1.0"],
         ["--cols", "20"],
+        ["--cell", "1x2"],
+        ["--cell", "16x32"],
     ] {
         pxcii()
             .arg(fixture("gradient.png"))

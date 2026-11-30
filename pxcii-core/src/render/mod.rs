@@ -5,7 +5,7 @@ mod dither;
 mod grid;
 mod luma;
 mod options;
-mod ramp;
+pub(crate) mod ramp;
 mod resize;
 mod text;
 
