@@ -14,7 +14,8 @@ rust-version = "1.88"
 pxcii-core = { path = "pxcii-core" }
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+# `forbid` cannot be relaxed locally; the Windows console setup needs one `unsafe` FFI call.
+unsafe_code = "deny"
 missing_debug_implementations = "warn"
 
 [workspace.lints.clippy]

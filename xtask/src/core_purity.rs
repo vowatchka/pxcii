@@ -8,7 +8,7 @@ use crate::workspace_paths;
 ///
 /// The short module forms (`fs::`, `path::`, `env::`) catch grouped imports such as
 /// `use std::{fs, path};`, which carry neither the fully qualified path nor `Path`.
-const FORBIDDEN: [&str; 8] = [
+const FORBIDDEN: [&str; 9] = [
     "std::fs",
     "std::path",
     "std::env",
@@ -17,6 +17,7 @@ const FORBIDDEN: [&str; 8] = [
     "path::",
     "env::",
     "process::",
+    "clap",
 ];
 
 /// One forbidden occurrence, reported as `file:line`.
@@ -42,7 +43,7 @@ fn check(directory: &Path) -> Result<(), String> {
         violations.extend(scan(&display_name(directory, &path), &source));
     }
     if violations.is_empty() {
-        println!("pxcii-core is pure: no filesystem, path or environment access");
+        println!("pxcii-core is pure: no filesystem, path, environment or clap access");
         return Ok(());
     }
     for violation in &violations {
@@ -156,6 +157,7 @@ mod tests {
             "fn e() { let _ = std::env::args(); }\n",
             "fn f() { let _ = std::process::exit(1); }\n",
             "fn g() { use std::{fs, io}; }\n",
+            "fn h() { let _ = clap::Command::new(\"pxcii\"); }\n",
         );
         let violations = scan("lib.rs", source);
         for pattern in FORBIDDEN {
